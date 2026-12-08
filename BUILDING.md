@@ -48,10 +48,10 @@ Either of these gives the vasm source; the steps below build it.
   [compilers.de](http://www.compilers.de/vasm.html). Download *Last release source*
   (`vasm.tar.gz`) and unpack it (`tar xzf vasm.tar.gz`, which works in Linux, PowerShell and Git
   Bash). This gives a folder `vasm`.
-* **A copy on GitHub**: a mirror of the official source, which the workflows use:
-  ```
-  git clone https://github.com/StarWolf3000/vasm-mirror.git vasm
-  ```
+* **If the official download fails**: the GitHub mirror the workflows used to clone has been emptied
+  at the author's request. While the official download area returns 404, the workflows take the
+  Internet Archive's copy of the same release (2.0f):
+  `https://web.archive.org/web/20260903181534id_/http://sun.hasenbraten.de/vasm/release/vasm.tar.gz`
 
 ## Linux
 

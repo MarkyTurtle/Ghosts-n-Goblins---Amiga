@@ -1,24 +1,54 @@
-# Build vasm (vasmm68k_mot, version 2.0f from the source mirror) the way BUILDING.md describes -
-# Visual Studio's nmake on Windows, make on Linux - and put it on the PATH for the later steps.
+# Build vasm (vasmm68k_mot 2.0f) the way BUILDING.md describes - Visual Studio's nmake on
+# Windows, make on Linux - and put it on the PATH for the later steps.
+#
+# The source comes from vasm's official release (http://sun.hasenbraten.de/vasm). While its
+# download area returns 404, the Internet Archive's copy of that same release tarball is used.
+# (The GitHub mirror this used before was emptied at the author's request.) The built
+# assembler is cached, so the source is only fetched when the cache is empty; change the
+# cache key to move to a newer release.
 name: vasm
 description: Build vasmm68k_mot from source and add it to the PATH
 runs:
   using: composite
   steps:
-    - if: runner.os == 'Windows'
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/vasm-bin
+        key: vasm-2.0f-mot-${{ runner.os }}-v1
+
+    - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
       uses: ilammy/msvc-dev-cmd@v1                     # cl and nmake, as the x64 Native Tools prompt
-    - if: runner.os == 'Windows'
+    - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
       shell: cmd
       run: |
-        git clone --depth 1 https://github.com/StarWolf3000/vasm-mirror.git "%RUNNER_TEMP%\vasm" || exit /b 1
+        set SRC=http://sun.hasenbraten.de/vasm/release/vasm.tar.gz
+        set ARC=https://web.archive.org/web/20260903181534id_/http://sun.hasenbraten.de/vasm/release/vasm.tar.gz
+        curl.exe -fsSL --retry 2 -o "%RUNNER_TEMP%\vasm.tar.gz" %SRC% || curl.exe -fsSL --retry 3 -o "%RUNNER_TEMP%\vasm.tar.gz" %ARC% || exit /b 1
+        tar.exe -xzf "%RUNNER_TEMP%\vasm.tar.gz" -C "%RUNNER_TEMP%" || exit /b 1
         cd /d "%RUNNER_TEMP%\vasm"
         nmake /f Makefile.Win32 CPU=m68k SYNTAX=mot || exit /b 1
         if not exist vasmm68k_mot.exe exit /b 1
-        echo %RUNNER_TEMP%\vasm>> %GITHUB_PATH%
+        mkdir "%RUNNER_TEMP%\vasm-bin"
+        copy vasmm68k_mot.exe "%RUNNER_TEMP%\vasm-bin\" || exit /b 1
+
+    - if: runner.os != 'Windows' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        SRC=http://sun.hasenbraten.de/vasm/release/vasm.tar.gz
+        ARC=https://web.archive.org/web/20260903181534id_/$SRC
+        curl -fsSL --retry 2 -o "$RUNNER_TEMP/vasm.tar.gz" "$SRC" \
+          || curl -fsSL --retry 3 -o "$RUNNER_TEMP/vasm.tar.gz" "$ARC"
+        tar -xzf "$RUNNER_TEMP/vasm.tar.gz" -C "$RUNNER_TEMP"
+        make -C "$RUNNER_TEMP/vasm" CPU=m68k SYNTAX=mot
+        mkdir -p "$RUNNER_TEMP/vasm-bin"
+        cp "$RUNNER_TEMP/vasm/vasmm68k_mot" "$RUNNER_TEMP/vasm-bin/"
+
+    - if: runner.os == 'Windows'
+      shell: cmd
+      run: echo %RUNNER_TEMP%\vasm-bin>> %GITHUB_PATH%
     - if: runner.os != 'Windows'
       shell: bash
       run: |
-        git clone --depth 1 https://github.com/StarWolf3000/vasm-mirror.git "$RUNNER_TEMP/vasm"
-        make -C "$RUNNER_TEMP/vasm" CPU=m68k SYNTAX=mot
-        test -x "$RUNNER_TEMP/vasm/vasmm68k_mot"
-        echo "$RUNNER_TEMP/vasm" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/vasm-bin/vasmm68k_mot" -v | head -1
+        echo "$RUNNER_TEMP/vasm-bin" >> "$GITHUB_PATH"
